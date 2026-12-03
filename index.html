@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大地探險家：岩石與礦物情境闖關測驗</title>
+  <!-- 載入 Tailwind CSS 與 Google Fonts (Inter + Noto Sans TC) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+    }
+    .option-btn {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .option-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.12);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.96) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.3s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-gradient-to-br from-slate-100 via-stone-100 to-amber-50/60">
+  <!-- 頂部導覽與即時狀態列 -->
+  <header class="w-full bg-white/90 border-b border-slate-200 sticky top-0 z-20 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-600 to-stone-800 text-white flex items-center justify-center font-black text-lg shadow-sm">
+          地
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-800 tracking-tight">
+            大地探險家：岩石與礦物情境闖關
+          </h1>
+          <p class="text-xs text-slate-500">自然 6 上・第 3 單元（課本 P.84～P.91、習作 P.32～P.34）</p>
+        </div>
+      </div>
+
+      <!-- 計分、連擊與進度指標 -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>得分</span>
+          <span id="hud-score" class="text-base font-black text-amber-600">0</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>連擊</span>
+          <span id="hud-streak" class="text-base font-black text-emerald-600">0</span>
+        </div>
+        <button
+          id="btn-restart-top"
+          type="button"
+          class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          title="重新開始闖關"
+        >
+          重新挑戰
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-7 flex flex-col gap-5">
+    <!-- 動態地質探險 Canvas 舞台 -->
+    <section class="glass-card rounded-3xl shadow-md overflow-hidden p-3 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+        <div class="flex items-center gap-2">
+          <span id="stage-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+            探險基地
+          </span>
+          <span id="canvas-caption" class="text-xs sm:text-sm font-medium text-slate-600">
+            準備出發探索火成岩、沉積岩、變質岩與礦物世界！
+          </span>
+        </div>
+        <div class="text-xs text-slate-400 font-medium">
+          題目進度：<span id="hud-q-index" class="text-slate-700 font-bold">0 / 9</span>
+        </div>
+      </div>
+
+      <!-- 響應式 Canvas 容器 -->
+      <div class="relative w-full h-44 sm:h-52 rounded-2xl overflow-hidden bg-slate-900 border border-slate-200">
+        <canvas id="quest-canvas" class="w-full h-full block"></canvas>
+      </div>
+
+      <!-- 關卡進度條 -->
+      <div class="mt-3 grid grid-cols-3 gap-2 text-center text-xs font-bold">
+        <div id="pill-1" class="py-1.5 px-2 rounded-xl bg-amber-500 text-white shadow-sm transition">
+          第一關：岩層與礦物解密
+        </div>
+        <div id="pill-2" class="py-1.5 px-2 rounded-xl bg-slate-100 text-slate-500 transition">
+          第二關：硬度刻劃實驗室
+        </div>
+        <div id="pill-3" class="py-1.5 px-2 rounded-xl bg-slate-100 text-slate-500 transition">
+          第三關：生活應用大考驗
+        </div>
+      </div>
+    </section>
+
+    <!-- 互動測驗／開始／結算面板 -->
+    <section id="panel-container" class="glass-card rounded-3xl shadow-lg p-5 sm:p-8 animate-pop">
+      <!-- 開始畫面 -->
+      <div id="screen-start" class="text-center max-w-2xl mx-auto py-2">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold mb-4">
+          <span>六上自然・第3單元 3-1～3-3</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black text-slate-800 mb-3">
+          歡迎來到「大地探險家」情境闖關！
+        </h2>
+        <p class="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
+          你將化身為地質探險隊員，依序通過三大情境關卡：辨識岩石成因與礦物組成、操作硬度刻劃實驗，並解決生活中的建材與礦物應用任務。每題答對可獲得基礎分數與連擊加分，並提供即時課本重點解析！
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-7">
+          <div class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80">
+            <div class="text-xs font-extrabold text-amber-700 mb-1">關卡 01</div>
+            <div class="font-bold text-slate-800 text-sm mb-1">岩層與礦物解密</div>
+            <p class="text-xs text-slate-600">分辨火成岩、沉積岩、變質岩與花崗岩、石灰岩礦物組成。</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-sky-50/80 border border-sky-200/80">
+            <div class="text-xs font-extrabold text-sky-700 mb-1">關卡 02</div>
+            <div class="font-bold text-slate-800 text-sm mb-1">硬度刻劃實驗室</div>
+            <p class="text-xs text-slate-600">運用莫氏硬度與互相刻劃規則，判斷礦物軟硬與凹痕現象。</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200/80">
+            <div class="text-xs font-extrabold text-emerald-700 mb-1">關卡 03</div>
+            <div class="font-bold text-slate-800 text-sm mb-1">生活應用大考驗</div>
+            <p class="text-xs text-slate-600">連結石墨、水晶、板岩、石灰岩、花崗岩與硫磺的生活用途。</p>
+          </div>
+        </div>
+
+        <button
+          id="btn-start-quest"
+          type="button"
+          class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 active:scale-95 text-white font-extrabold text-base shadow-md transition cursor-pointer"
+        >
+          開始闖關探險
+        </button>
+      </div>
+
+      <!-- 測驗作答畫面 -->
+      <div id="screen-quiz" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span id="q-category-tag" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+            關卡一・基礎辨識
+          </span>
+          <span id="q-points-tag" class="text-xs font-bold text-amber-700">
+            本題 100 分
+          </span>
+        </div>
+
+        <h2 id="q-prompt" class="text-lg sm:text-xl font-extrabold text-slate-800 leading-snug mb-5">
+          題目載入中...
+        </h2>
+
+        <!-- 選項清單 -->
+        <div id="options-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5"></div>
+
+        <!-- 即時回饋區 -->
+        <div id="feedback-box" class="hidden rounded-2xl p-4 sm:p-5 border transition-all">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div id="feedback-title" class="font-black text-base mb-1"></div>
+              <p id="feedback-explain" class="text-sm leading-relaxed text-slate-700"></p>
+            </div>
+          </div>
+          <div class="mt-4 flex justify-end">
+            <button
+              id="btn-next-q"
+              type="button"
+              class="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-bold text-sm transition cursor-pointer"
+            >
+              下一題
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 結算成績畫面 -->
+      <div id="screen-result" class="hidden text-center max-w-2xl mx-auto py-2">
+        <div id="rank-badge" class="inline-block px-4 py-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold mb-3">
+          探險成就結算
+        </div>
+        <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-slate-800 mb-2">
+          完成大地探險任務！
+        </h2>
+        <p id="result-comment" class="text-slate-600 text-sm sm:text-base mb-6"></p>
+
+        <div class="grid grid-cols-3 gap-3 mb-6">
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+            <div class="text-xs text-amber-700 font-bold mb-1">總得分</div>
+            <div id="final-score" class="text-2xl font-black text-amber-600">0</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+            <div class="text-xs text-emerald-700 font-bold mb-1">答對題數</div>
+            <div id="final-correct" class="text-2xl font-black text-emerald-600">0 / 9</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+            <div class="text-xs text-sky-700 font-bold mb-1">最高連擊</div>
+            <div id="final-streak" class="text-2xl font-black text-sky-600">0</div>
+          </div>
+        </div>
+
+        <!-- 逐題作答回顧 -->
+        <div id="review-list" class="text-left space-y-2.5 max-h-64 overflow-y-auto pr-1 mb-6"></div>
+
+        <button
+          id="btn-play-again"
+          type="button"
+          class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 active:scale-95 text-white font-extrabold text-base shadow-md transition cursor-pointer"
+        >
+          再玩一次，挑戰滿分
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * 題庫資料：嚴格對應國小六年級自然第 3 單元（課本 P.84～P.91、習作 P.32～P.34）
+     * 分為 3 個情境關卡，每關 3 題，共 9 題。
+     */
+    const QUEST_LEVELS = [
+      {
+        level: 1,
+        badge: '關卡一：岩層與礦物解密',
+        canvasMode: 'strata',
+        caption: '觀察地層岩石成因與組成礦物，解開野外岩層線索！',
+        questions: [
+          {
+            id: 'q1',
+            tag: '3-1 岩石的種類（課本 P.85）',
+            scene: '你在澎湖看到玄武岩，在高雄壽山看到石灰岩。岩石依形成原因可分為哪三大類？',
+            options: [
+              '火成岩、沉積岩、變質岩',
+              '花崗岩、玄武岩、安山岩',
+              '石灰岩、頁岩、砂岩',
+              '大理岩、板岩、片麻岩'
+            ],
+            answer: 0,
+            explanation: '課本 P.85 指出，岩石依形成原因不同，分為火成岩、沉積岩與變質岩三大類。'
+          },
+          {
+            id: 'q2',
+            tag: '3-2 岩石與礦物的關係（課本 P.86、習作 P.32）',
+            scene: '探險隊在岩壁旁撿到一塊石頭，發現它由多種礦物顆粒集合而成。下列敘述何者正確？',
+            options: [
+              '礦物是由兩種以上的岩石所組成',
+              '岩石是由一種或一種以上的礦物組成',
+              '每一種岩石都只由單一礦物組成',
+              '岩石與礦物沒有任何組成關係'
+            ],
+            answer: 1,
+            explanation: '自然界中，岩石是由一種或一種以上的礦物組成的集合體（課本 P.86、習作 P.32）。'
+          },
+          {
+            id: 'q3',
+            tag: '3-2 花崗岩與石灰岩組成（課本 P.86）',
+            scene: '放大鏡觀察下，花崗岩含有白色有點透明、黑色與褐紅色顆粒；石灰岩主要由哪種礦物組成？',
+            options: [
+              '黑雲母',
+              '硫磺',
+              '方解石',
+              '石墨'
+            ],
+            answer: 2,
+            explanation: '課本 P.86 說明石灰岩主要是由乳白色顆粒狀的「方解石」所組成。'
+          }
+        ]
+      },
+      {
+        level: 2,
+        badge: '關卡二：硬度刻劃實驗室',
+        canvasMode: 'hardness',
+        caption: '在實驗室比較礦物相對硬度，判斷刻劃痕跡與凹痕！',
+        questions: [
+          {
+            id: 'q4',
+            tag: '3-2 莫氏硬度標準（課本 P.88）',
+            scene: '莫氏硬度由德國礦物學家莫斯提出，以 10 種標準礦物排序。等級 1 與 10 分別是哪兩種？',
+            options: [
+              '石英（1）與滑石（10）',
+              '方解石（1）與剛玉（10）',
+              '硫磺（1）與黃玉（10）',
+              '滑石（1）與金剛石（10）'
+            ],
+            answer: 3,
+            explanation: '課本 P.88 指出，莫氏硬度從最軟的「滑石（1）」排序到最硬的「金剛石（10）」。'
+          },
+          {
+            id: 'q5',
+            tag: '3-2 互相刻劃實驗判讀（課本 P.88～P.89、習作 P.33）',
+            scene: '小華將甲、乙兩種礦物互相刻劃後，發現甲礦物表面出現明顯凹痕，乙礦物沒有。這代表什麼？',
+            options: [
+              '甲礦物的硬度比乙礦物小',
+              '甲礦物的硬度比乙礦物大',
+              '甲、乙兩種礦物的硬度相同',
+              '凹痕深淺與礦物硬度無關'
+            ],
+            answer: 0,
+            explanation: '硬度較大的礦物可以在硬度較小的礦物表面留下痕跡或凹痕；表面有凹痕者硬度較小。'
+          },
+          {
+            id: 'q6',
+            tag: '3-2 礦物感官特徵（課本 P.87、習作 P.34）',
+            scene: '觀察不同礦物的外觀與感官特徵時，哪一種礦物聞起來有特殊氣味且容易燃燒？',
+            options: [
+              '石英',
+              '硫磺',
+              '滑石',
+              '長石'
+            ],
+            answer: 1,
+            explanation: '課本 P.87 提到部分礦物聞起來有特殊氣味，硫磺具有特殊氣味且易燃（課本 P.91）。'
+          }
+        ]
+      },
+      {
+        level: 3,
+        badge: '關卡三：生活應用大考驗',
+        canvasMode: 'application',
+        caption: '走進日常生活與建築工地，找出正確的岩石與礦物原料！',
+        questions: [
+          {
+            id: 'q7',
+            tag: '3-3 石墨與石英的應用（課本 P.90、習作 P.34）',
+            scene: '文具店裡，鉛筆筆心選用「石墨」，而結晶型態良好的「石英」則可加工製成飾品。結晶佳的石英稱為？',
+            options: [
+              '水泥',
+              '火藥',
+              '水晶',
+              '石板瓦'
+            ],
+            answer: 2,
+            explanation: '課本 P.90 說明，石墨顏色較黑、硬度小可作鉛筆筆心；結晶型態良好的石英稱為「水晶」。'
+          },
+          {
+            id: 'q8',
+            tag: '3-3 板岩與花崗岩建材（課本 P.90～P.91）',
+            scene: '臺灣原住民族傳統建築中，常利用容易堆疊且質地堅硬的哪一種岩石來搭築石板屋？',
+            options: [
+              '板岩',
+              '硫磺',
+              '滑石',
+              '石膏'
+            ],
+            answer: 0,
+            explanation: '課本 P.90 指出，板岩容易堆疊且質地堅硬，臺灣原住民族常拿來當建築石板屋的材料。'
+          },
+          {
+            id: 'q9',
+            tag: '3-3 石灰岩與花崗岩用途（課本 P.90～P.91、習作 P.34）',
+            scene: '房屋施工時，製作「水泥」的主要原料來自哪種岩石？而硬度較高常作牆壁或地板建材的是？',
+            options: [
+              '石灰岩；花崗岩',
+              '硫磺；滑石',
+              '石墨；板岩',
+              '石英；硫磺'
+            ],
+            answer: 0,
+            explanation: '課本 P.91 指出，石灰岩是製作水泥的主要材料，花崗岩硬度較高可作牆壁、地板等建材。'
+          }
+        ]
+      }
+    ];
+
+    // 攤平題目清單方便循序作答
+    const ALL_QUESTIONS = QUEST_LEVELS.flatMap((lvl) =>
+      lvl.questions.map((q) => ({
+        ...q,
+        level: lvl.level,
+        levelBadge: lvl.badge,
+        canvasMode: lvl.canvasMode,
+        caption: lvl.caption
+      }))
+    );
+
+    // 應用程式狀態管理
+    const state = {
+      phase: 'start', // 'start' | 'quiz' | 'result'
+      currentIndex: 0,
+      score: 0,
+      streak: 0,
+      maxStreak: 0,
+      correctCount: 0,
+      answered: false,
+      lastFeedback: null, // 'correct' | 'wrong' | null
+      history: []
+    };
+
+    // DOM 元素參照
+    const els = {
+      hudScore: document.getElementById('hud-score'),
+      hudStreak: document.getElementById('hud-streak'),
+      hudQIndex: document.getElementById('hud-q-index'),
+      stageBadge: document.getElementById('stage-badge'),
+      canvasCaption: document.getElementById('canvas-caption'),
+      canvas: document.getElementById('quest-canvas'),
+      pills: [
+        document.getElementById('pill-1'),
+        document.getElementById('pill-2'),
+        document.getElementById('pill-3')
+      ],
+      screenStart: document.getElementById('screen-start'),
+      screenQuiz: document.getElementById('screen-quiz'),
+      screenResult: document.getElementById('screen-result'),
+      qCategoryTag: document.getElementById('q-category-tag'),
+      qPointsTag: document.getElementById('q-points-tag'),
+      qPrompt: document.getElementById('q-prompt'),
+      optionsList: document.getElementById('options-list'),
+      feedbackBox: document.getElementById('feedback-box'),
+      feedbackTitle: document.getElementById('feedback-title'),
+      feedbackExplain: document.getElementById('feedback-explain'),
+      btnNextQ: document.getElementById('btn-next-q'),
+      btnStartQuest: document.getElementById('btn-start-quest'),
+      btnPlayAgain: document.getElementById('btn-play-again'),
+      btnRestartTop: document.getElementById('btn-restart-top'),
+      rankBadge: document.getElementById('rank-badge'),
+      resultTitle: document.getElementById('result-title'),
+      resultComment: document.getElementById('result-comment'),
+      finalScore: document.getElementById('final-score'),
+      finalCorrect: document.getElementById('final-correct'),
+      finalStreak: document.getElementById('final-streak'),
+      reviewList: document.getElementById('review-list')
+    };
+
+    // Canvas 繪圖變數
+    const ctx = els.canvas.getContext('2d');
+    let canvasWidth = 800;
+    let canvasHeight = 200;
+    let animTime = 0;
+
+    /**
+     * 依容器尺寸動態調整 Canvas 解析度（支援高 DPI 螢幕與視窗縮放）
+     */
+    function resizeCanvas() {
+      try {
+        const rect = els.canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvasWidth = Math.max(300, rect.width);
+        canvasHeight = Math.max(140, rect.height);
+        els.canvas.width = Math.floor(canvasWidth * dpr);
+        els.canvas.height = Math.floor(canvasHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      } catch (err) {
+        console.error('Canvas 尺寸調整錯誤:', err);
+      }
+    }
+
+    /**
+     * 繪製不同情境關卡的動態 Canvas 地質畫面
+     */
+    function drawScene(t) {
+      const w = canvasWidth;
+      const h = canvasHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      // 背景漸層
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, '#0f172a');
+      bgGrad.addColorStop(0.65, '#1e293b');
+      bgGrad.addColorStop(1, '#292524');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 柔和星點／地底微光
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+      for (let i = 0; i < 12; i++) {
+        const px = ((i * 97 + t * 12) % (w + 40)) - 20;
+        const py = 22 + ((i * 37) % Math.max(40, h * 0.45));
+        const r = 1.5 + (i % 3);
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const mode =
+        state.phase === 'quiz'
+          ? ALL_QUESTIONS[state.currentIndex].canvasMode
+          : state.phase === 'result'
+          ? 'application'
+          : 'strata';
+
+      // 地層波浪線條
+      const baseY = h * 0.68;
+      ctx.fillStyle = '#44403c';
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 24) {
+        const y = baseY + Math.sin(x * 0.015 + t * 1.4) * 5;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // 中央主題視覺（依關卡切換：岩層 / 硬度 / 應用）
+      const centerX = w * 0.5;
+      const centerY = h * 0.52 + Math.sin(t * 2.2) * 4;
+
+      if (mode === 'strata') {
+        // 繪製三層象徵岩層與晶體
+        const colors = ['#f59e0b', '#38bdf8', '#a855f7'];
+        colors.forEach((col, idx) => {
+          const rx = centerX + (idx - 1) * Math.min(95, w * 0.22);
+          const ry = centerY + (idx === 1 ? -10 : 6);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry - 20);
+          ctx.lineTo(rx + 22, ry - 4);
+          ctx.lineTo(rx + 14, ry + 18);
+          ctx.lineTo(rx - 14, ry + 18);
+          ctx.lineTo(rx - 22, ry - 4);
+          ctx.closePath();
+          ctx.fill();
+        });
+      } else if (mode === 'hardness') {
+        // 繪製兩顆互相刻劃的礦石與火花
+        const leftX = centerX - 28 + Math.sin(t * 5) * 6;
+        const rightX = centerX + 28 - Math.sin(t * 5) * 6;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(leftX, centerY, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(rightX, centerY + 4, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 刻劃接觸點光暈
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.75)';
+        ctx.beginPath();
+        ctx.arc(centerX, centerY + 2, 6 + Math.sin(t * 10) * 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 繪製水晶／建材幾何徽章
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI / 3) * i + t * 0.4;
+          const rad = 30;
+          const px = centerX + Math.cos(ang) * rad;
+          const py = centerY + Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+        ctx.fill();
+      }
+
+      // 探險員角色（隨作答回饋呈現跳躍或搖晃）
+      let explorerY = h * 0.68 - 18;
+      let explorerX = Math.max(54, w * 0.16);
+      if (state.lastFeedback === 'correct') {
+        explorerY -= Math.abs(Math.sin(t * 8)) * 12;
+      } else if (state.lastFeedback === 'wrong') {
+        explorerX += Math.sin(t * 22) * 4;
+      }
+
+      // 探險員身體與安全帽
+      ctx.fillStyle = '#3b82f6';
+      ctx.beginPath();
+      ctx.roundRect(explorerX - 10, explorerY - 12, 20, 22, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(explorerX, explorerY - 20, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(explorerX, explorerY - 22, 9.5, Math.PI, 0);
+      ctx.fill();
+    }
+
+    /**
+     * 主動畫迴圈
+     */
+    function animateLoop() {
+      animTime += 0.025;
+      drawScene(animTime);
+      requestAnimationFrame(animateLoop);
+    }
+
+    /**
+     * 更新頂部 HUD 與關卡指示器
+     */
+    function updateHUD() {
+      els.hudScore.textContent = state.score;
+      els.hudStreak.textContent = state.streak;
+
+      if (state.phase === 'quiz') {
+        const q = ALL_QUESTIONS[state.currentIndex];
+        els.hudQIndex.textContent = `${state.currentIndex + 1} / ${ALL_QUESTIONS.length}`;
+        els.stageBadge.textContent = q.levelBadge;
+        els.canvasCaption.textContent = q.caption;
+
+        els.pills.forEach((pill, idx) => {
+          const lvlNum = idx + 1;
+          pill.className = 'py-1.5 px-2 rounded-xl text-xs font-bold transition ';
+          if (lvlNum === q.level) {
+            pill.className += 'bg-amber-600 text-white shadow-sm';
+          } else if (lvlNum < q.level) {
+            pill.className += 'bg-emerald-100 text-emerald-800';
+          } else {
+            pill.className += 'bg-slate-100 text-slate-500';
+          }
+        });
+      } else if (state.phase === 'result') {
+        els.hudQIndex.textContent = `${ALL_QUESTIONS.length} / ${ALL_QUESTIONS.length}`;
+        els.stageBadge.textContent = '探險完成';
+        els.canvasCaption.textContent = '恭喜完成第 3 單元岩石與礦物情境闖關！';
+      } else {
+        els.hudQIndex.textContent = `0 / ${ALL_QUESTIONS.length}`;
+        els.stageBadge.textContent = '探險基地';
+        els.canvasCaption.textContent = '準備出發探索火成岩、沉積岩、變質岩與礦物世界！';
+      }
+    }
+
+    /**
+     * 渲染當前題目與選項
+     */
+    function renderQuestion() {
+      const q = ALL_QUESTIONS[state.currentIndex];
+      state.answered = false;
+      state.lastFeedback = null;
+
+      els.screenStart.classList.add('hidden');
+      els.screenResult.classList.add('hidden');
+      els.screenQuiz.classList.remove('hidden');
+      els.feedbackBox.classList.add('hidden');
+
+      els.qCategoryTag.textContent = q.tag;
+      const bonusPreview = 100 + state.streak * 20;
+      els.qPointsTag.textContent = `答對可得 ${bonusPreview} 分`;
+      els.qPrompt.textContent = `${state.currentIndex + 1}. ${q.scene}`;
+
+      els.optionsList.innerHTML = '';
+      const labels = ['A', 'B', 'C', 'D'];
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'option-btn w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 flex items-center gap-3 cursor-pointer';
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 font-black text-sm flex items-center justify-center shrink-0">
+            ${labels[idx]}
+          </span>
+          <span class="font-bold text-slate-800 text-sm sm:text-base leading-snug">${optText}</span>
+        `;
+        btn.addEventListener('click', () => handleSelectOption(idx));
+        els.optionsList.appendChild(btn);
+      });
+
+      updateHUD();
+    }
+
+    /**
+     * 處理學生選擇選項後的計分與即時回饋
+     */
+    function handleSelectOption(selectedIdx) {
+      if (state.answered) return;
+      state.answered = true;
+
+      const q = ALL_QUESTIONS[state.currentIndex];
+      const isCorrect = selectedIdx === q.answer;
+      const optionButtons = els.optionsList.querySelectorAll('button');
+
+      optionButtons.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove('hover:border-amber-400');
+        if (idx === q.answer) {
+          btn.classList.remove('border-slate-200', 'bg-white');
+          btn.classList.add('border-emerald-500', 'bg-emerald-50');
+          btn.querySelector('span:first-child').className =
+            'w-8 h-8 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center justify-center shrink-0';
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.classList.remove('border-slate-200', 'bg-white');
+          btn.classList.add('border-rose-500', 'bg-rose-50');
+          btn.querySelector('span:first-child').className =
+            'w-8 h-8 rounded-xl bg-rose-600 text-white font-black text-sm flex items-center justify-center shrink-0';
+        } else {
+          btn.classList.add('opacity-60');
+        }
+      });
+
+      els.feedbackBox.classList.remove('hidden');
+
+      if (isCorrect) {
+        state.streak += 1;
+        state.maxStreak = Math.max(state.maxStreak, state.streak);
+        state.correctCount += 1;
+        const earned = 100 + (state.streak - 1) * 20;
+        state.score += earned;
+        state.lastFeedback = 'correct';
+
+        els.feedbackBox.className =
+          'rounded-2xl p-4 sm:p-5 border border-emerald-300 bg-emerald-50/90 animate-pop';
+        els.feedbackTitle.className = 'font-black text-base mb-1 text-emerald-800';
+        els.feedbackTitle.textContent = `答對了！獲得 +${earned} 分（目前連擊 ${state.streak} 次）`;
+      } else {
+        state.streak = 0;
+        state.lastFeedback = 'wrong';
+
+        els.feedbackBox.className =
+          'rounded-2xl p-4 sm:p-5 border border-rose-300 bg-rose-50/90 animate-pop';
+        els.feedbackTitle.className = 'font-black text-base mb-1 text-rose-800';
+        els.feedbackTitle.textContent = `再接再厲！正確答案是（${['A', 'B', 'C', 'D'][q.answer]}）`;
+      }
+
+      els.feedbackExplain.textContent = q.explanation;
+      els.btnNextQ.textContent =
+        state.currentIndex === ALL_QUESTIONS.length - 1 ? '查看闖關成績' : '下一題';
+
+      state.history.push({
+        index: state.currentIndex + 1,
+        scene: q.scene,
+        isCorrect,
+        correctText: q.options[q.answer],
+        selectedText: q.options[selectedIdx]
+      });
+
+      updateHUD();
+    }
+
+    /**
+     * 顯示最終結算畫面與逐題回顧
+     */
+    function showResultScreen() {
+      state.phase = 'result';
+      els.screenStart.classList.add('hidden');
+      els.screenQuiz.classList.add('hidden');
+      els.screenResult.classList.remove('hidden');
+
+      els.finalScore.textContent = state.score;
+      els.finalCorrect.textContent = `${state.correctCount} / ${ALL_QUESTIONS.length}`;
+      els.finalStreak.textContent = state.maxStreak;
+
+      const ratio = state.correctCount / ALL_QUESTIONS.length;
+      if (ratio >= 0.9) {
+        els.rankBadge.textContent = '榮譽稱號：首席大地探險家';
+        els.resultTitle.textContent = '太厲害了！岩石與礦物觀念全數掌握！';
+        els.resultComment.textContent = '你對岩石成因、礦物刻劃硬度與生活應用都非常熟練，已經是稱職的自然小博士！';
+      } else if (ratio >= 0.6) {
+        els.rankBadge.textContent = '榮譽稱號：進階地質觀測員';
+        els.resultTitle.textContent = '表現很棒！已經具備扎實的基礎觀念！';
+        els.resultComment.textContent = '可以參考下方逐題回顧，複習稍有混淆的礦物或建材應用，挑戰更高分！';
+      } else {
+        els.rankBadge.textContent = '榮譽稱號：見習探險隊員';
+        els.resultTitle.textContent = '完成第一次探險！一起再複習一次吧！';
+        els.resultComment.textContent = '別灰心，對照課本 P.84～P.91 看看提示與解析，再挑戰一次一定會進步！';
+      }
+
+      els.reviewList.innerHTML = state.history
+        .map(
+          (item) => `
+          <div class="p-3 rounded-xl border ${
+            item.isCorrect ? 'bg-emerald-50/60 border-emerald-200' : 'bg-rose-50/60 border-rose-200'
+          } text-xs sm:text-sm">
+            <div class="font-bold text-slate-800 mb-0.5">
+              ${item.index}. ${item.scene}
+            </div>
+            <div class="${item.isCorrect ? 'text-emerald-700' : 'text-rose-700'} font-semibold">
+              ${item.isCorrect ? '✓ 答對' : `✗ 你的選擇：${item.selectedText}`}｜正確答案：${item.correctText}
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      updateHUD();
+    }
+
+    /**
+     * 啟動或重新開始闖關測驗
+     */
+    function startQuest() {
+      state.phase = 'quiz';
+      state.currentIndex = 0;
+      state.score = 0;
+      state.streak = 0;
+      state.maxStreak = 0;
+      state.correctCount = 0;
+      state.answered = false;
+      state.lastFeedback = null;
+      state.history = [];
+      renderQuestion();
+    }
+
+    // 綁定按鈕事件
+    els.btnStartQuest.addEventListener('click', startQuest);
+    els.btnPlayAgain.addEventListener('click', startQuest);
+    els.btnRestartTop.addEventListener('click', startQuest);
+    els.btnNextQ.addEventListener('click', () => {
+      if (state.currentIndex < ALL_QUESTIONS.length - 1) {
+        state.currentIndex += 1;
+        renderQuestion();
+      } else {
+        showResultScreen();
+      }
+    });
+
+    // 初始化 Canvas 與動畫迴圈
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      updateHUD();
+      animateLoop();
+    });
+  </script>
+</body>
+</html>
